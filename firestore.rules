@@ -1,0 +1,28 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/readings/{readingId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['rpm', 'elapsedSeconds', 'event', 'createdAt'])
+        && request.resource.data.keys().hasAll(['rpm', 'elapsedSeconds', 'event', 'createdAt'])
+        && request.resource.data.rpm is int
+        && request.resource.data.rpm >= 8
+        && request.resource.data.rpm <= 550
+        && request.resource.data.elapsedSeconds is number
+        && request.resource.data.elapsedSeconds >= 0
+        && request.resource.data.elapsedSeconds <= 60
+        && request.resource.data.event in ['pause', 'complete']
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

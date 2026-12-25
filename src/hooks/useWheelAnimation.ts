@@ -29,6 +29,7 @@ export interface WheelAnimationState {
   pause: () => void;
   resume: () => void;
   restart: () => void;
+  refreshReadings: () => void;
 }
 
 function isEditableOrActiveButton(target: EventTarget | null): boolean {
@@ -174,24 +175,31 @@ export function useWheelAnimation(): WheelAnimationState {
     scheduleNextFrame();
   }, [commitTiming, scheduleNextFrame]);
 
-  useEffect(() => {
-    mountedRef.current = true;
-
+  const refreshReadings = useCallback(() => {
+    setReadingsLoading(true);
     void fetchRecentReadings(RECENT_READINGS_LIMIT).then((result) => {
       if (!mountedRef.current) {
         return;
       }
       if (result.ok) {
         setReadings(result.readings);
+        setSaveFailed(false);
+      } else {
+        setReadings([]);
       }
       setReadingsLoading(false);
     });
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    refreshReadings();
 
     return () => {
       mountedRef.current = false;
       cancelFrame();
     };
-  }, [cancelFrame]);
+  }, [cancelFrame, refreshReadings]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -244,5 +252,6 @@ export function useWheelAnimation(): WheelAnimationState {
     pause,
     resume,
     restart,
+    refreshReadings,
   };
 }

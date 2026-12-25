@@ -1,11 +1,15 @@
-export const MIN_RPM = 8;
+export const START_RPM = 8;
+export const MIN_RPM = 0;
 export const MAX_RPM = 550;
-export const TOTAL_DURATION_SECONDS = 60;
-export const RPM_PER_SECOND = (MAX_RPM - MIN_RPM) / TOTAL_DURATION_SECONDS;
+export const RAMP_UP_END_SECONDS = 60;
+export const RAMP_DOWN_DURATION_SECONDS = 60;
+export const TOTAL_DURATION_SECONDS = RAMP_UP_END_SECONDS + RAMP_DOWN_DURATION_SECONDS;
+export const RAMP_UP_RPM_PER_SECOND = (MAX_RPM - START_RPM) / RAMP_UP_END_SECONDS;
+export const RAMP_DOWN_RPM_PER_SECOND = (MAX_RPM - MIN_RPM) / RAMP_DOWN_DURATION_SECONDS;
 
 export const DEGREES_PER_RPM_SECOND = 6;
 
-export type WheelPhase = "linear";
+export type WheelPhase = "ramp-up" | "ramp-down";
 export type WheelStatus = "idle" | "running" | "paused" | "finished";
 
 export interface TimingSnapshot {
@@ -28,17 +32,24 @@ export function clampElapsed(elapsedSeconds: number): number {
   return elapsedSeconds;
 }
 
-export function getPhase(_elapsedSeconds?: number): WheelPhase {
-  return "linear";
+export function getPhase(elapsedSeconds: number): WheelPhase {
+  const t = clampElapsed(elapsedSeconds);
+  return t <= RAMP_UP_END_SECONDS ? "ramp-up" : "ramp-down";
 }
 
-export function getPhaseLabel(_phase?: WheelPhase): string {
-  return "Linear";
+export function getPhaseLabel(phase: WheelPhase): string {
+  return phase === "ramp-up" ? "Ramp up" : "Ramp down";
 }
 
 export function getRpm(elapsedSeconds: number): number {
   const t = clampElapsed(elapsedSeconds);
-  return Math.min(MAX_RPM, MIN_RPM + ((MAX_RPM - MIN_RPM) * t) / TOTAL_DURATION_SECONDS);
+  if (t <= RAMP_UP_END_SECONDS) {
+    return Math.min(MAX_RPM, START_RPM + ((MAX_RPM - START_RPM) * t) / RAMP_UP_END_SECONDS);
+  }
+  return Math.max(
+    MIN_RPM,
+    MAX_RPM - ((MAX_RPM - MIN_RPM) * (t - RAMP_UP_END_SECONDS)) / RAMP_DOWN_DURATION_SECONDS
+  );
 }
 
 export function getDisplayRpm(elapsedSeconds: number): number {
@@ -55,9 +66,9 @@ export function createInitialTiming(): TimingSnapshot {
     status: "idle",
     elapsedSeconds: 0,
     angleDegrees: 0,
-    rpm: MIN_RPM,
-    displayRpm: MIN_RPM,
-    phase: "linear",
+    rpm: START_RPM,
+    displayRpm: START_RPM,
+    phase: "ramp-up",
     lastTimestampMs: null,
   };
 }
@@ -67,9 +78,9 @@ export function startTiming(nowMs: number): TimingSnapshot {
     status: "running",
     elapsedSeconds: 0,
     angleDegrees: 0,
-    rpm: MIN_RPM,
-    displayRpm: MIN_RPM,
-    phase: "linear",
+    rpm: START_RPM,
+    displayRpm: START_RPM,
+    phase: "ramp-up",
     lastTimestampMs: nowMs,
   };
 }
@@ -90,9 +101,8 @@ export function advanceTiming(snapshot: TimingSnapshot, nowMs: number): TimingSn
   const maxRemainingSeconds = Math.max(0, TOTAL_DURATION_SECONDS - snapshot.elapsedSeconds);
   const deltaSeconds = rawDeltaSeconds <= 0 ? 0 : Math.min(rawDeltaSeconds, maxRemainingSeconds);
   const nextElapsedSeconds = clampElapsed(snapshot.elapsedSeconds + deltaSeconds);
-  const rpmAtNext = getRpm(nextElapsedSeconds);
-  const isFinished = nextElapsedSeconds >= TOTAL_DURATION_SECONDS || rpmAtNext >= MAX_RPM;
-  const finalRpm = isFinished ? MAX_RPM : rpmAtNext;
+  const isFinished = nextElapsedSeconds >= TOTAL_DURATION_SECONDS;
+  const finalRpm = isFinished ? MIN_RPM : getRpm(nextElapsedSeconds);
   const nextAngleDegrees = normalizeAngle(
     snapshot.angleDegrees + finalRpm * DEGREES_PER_RPM_SECOND * deltaSeconds
   );
@@ -103,7 +113,7 @@ export function advanceTiming(snapshot: TimingSnapshot, nowMs: number): TimingSn
     angleDegrees: nextAngleDegrees,
     rpm: finalRpm,
     displayRpm: Math.round(finalRpm),
-    phase: "linear",
+    phase: isFinished ? "ramp-down" : getPhase(nextElapsedSeconds),
     lastTimestampMs: isFinished ? null : nowMs,
   };
 }

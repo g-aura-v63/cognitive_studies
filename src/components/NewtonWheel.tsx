@@ -2,12 +2,9 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import {
-  BLUR_COPIES,
   SECTOR_ANGLE_RADIANS,
   SECTOR_COUNT,
-  getBlendedSectorColors,
-  getBlurArcDegrees,
-  getCopyAlpha,
+  WHEEL_SECTORS,
 } from "@/lib/colors";
 import styles from "./NewtonWheel.module.css";
 
@@ -25,12 +22,9 @@ export function NewtonWheel({ angleDegrees, rpm }: NewtonWheelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef<{ cssSize: number; dpr: number }>({ cssSize: 0, dpr: 1 });
-  const latestStateRef = useRef<{ angleDegrees: number; rpm: number }>({
-    angleDegrees,
-    rpm,
-  });
+  const latestAngleRef = useRef<number>(angleDegrees);
 
-  const draw = useCallback((targetAngleDegrees: number, targetRpm: number) => {
+  const draw = useCallback((targetAngleDegrees: number) => {
     const canvas = canvasRef.current;
     const { cssSize, dpr } = sizeRef.current;
     if (!canvas || cssSize <= 0) {
@@ -50,10 +44,6 @@ export function NewtonWheel({ angleDegrees, rpm }: NewtonWheelProps) {
     const rimWidth = Math.max(2, Math.min(4, cssSize * 0.006));
     const wheelRadius = Math.max(10, cssSize / 2 - rimWidth - 1);
     const sectorFillRadius = wheelRadius + 2;
-
-    const sectorColors = getBlendedSectorColors(targetRpm);
-    const blurArcDegrees = getBlurArcDegrees(targetRpm);
-    const blurArcRadians = (blurArcDegrees * Math.PI) / 180;
     const baseAngleRadians = (targetAngleDegrees * Math.PI) / 180 - Math.PI / 2;
 
     ctx.save();
@@ -61,27 +51,19 @@ export function NewtonWheel({ angleDegrees, rpm }: NewtonWheelProps) {
     ctx.arc(cx, cy, wheelRadius, 0, Math.PI * 2);
     ctx.clip();
 
-    // Average 8 rotated copies across blurArcDegrees with globalAlpha = 1 / (i + 1)
-    // so every copy carries exact equal weight (1/8).
-    for (let copyIndex = 0; copyIndex < BLUR_COPIES; copyIndex += 1) {
-      const fraction = BLUR_COPIES > 1 ? copyIndex / (BLUR_COPIES - 1) : 0;
-      const copyOffsetRadians = -blurArcRadians * fraction;
-      const copyStartRadians = baseAngleRadians + copyOffsetRadians;
+    // Draw each sector once at full opacity with solid colors.
+    ctx.globalAlpha = 1;
+    for (let sectorIndex = 0; sectorIndex < SECTOR_COUNT; sectorIndex += 1) {
+      const start = baseAngleRadians + sectorIndex * SECTOR_ANGLE_RADIANS;
+      // Slight radial overlap avoids hairline anti-aliased seams between adjacent wedges.
+      const end = start + SECTOR_ANGLE_RADIANS + 0.001;
 
-      ctx.globalAlpha = getCopyAlpha(copyIndex);
-
-      for (let sectorIndex = 0; sectorIndex < SECTOR_COUNT; sectorIndex += 1) {
-        const start = copyStartRadians + sectorIndex * SECTOR_ANGLE_RADIANS;
-        // Slight radial overlap avoids hairline anti-aliased seams between adjacent wedges.
-        const end = start + SECTOR_ANGLE_RADIANS + 0.001;
-
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, sectorFillRadius, start, end);
-        ctx.closePath();
-        ctx.fillStyle = sectorColors[sectorIndex];
-        ctx.fill();
-      }
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, sectorFillRadius, start, end);
+      ctx.closePath();
+      ctx.fillStyle = WHEEL_SECTORS[sectorIndex].hex;
+      ctx.fill();
     }
 
     ctx.restore();
@@ -135,7 +117,7 @@ export function NewtonWheel({ angleDegrees, rpm }: NewtonWheelProps) {
       }
 
       sizeRef.current = { cssSize, dpr };
-      draw(latestStateRef.current.angleDegrees, latestStateRef.current.rpm);
+      draw(latestAngleRef.current);
     };
 
     updateCanvasSize();
@@ -163,9 +145,9 @@ export function NewtonWheel({ angleDegrees, rpm }: NewtonWheelProps) {
   }, [draw]);
 
   useEffect(() => {
-    latestStateRef.current = { angleDegrees, rpm };
-    draw(angleDegrees, rpm);
-  }, [angleDegrees, rpm, draw]);
+    latestAngleRef.current = angleDegrees;
+    draw(angleDegrees);
+  }, [angleDegrees, draw]);
 
   return (
     <div ref={containerRef} className={styles.wheelFrame}>

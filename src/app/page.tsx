@@ -4,6 +4,7 @@ import { NewtonWheel } from "@/components/NewtonWheel";
 import { RpmDisplay } from "@/components/RpmDisplay";
 import { Controls } from "@/components/Controls";
 import { ReadingsList } from "@/components/ReadingsList";
+import { MenuDrawer } from "@/components/MenuDrawer";
 import { useWheelAnimation } from "@/hooks/useWheelAnimation";
 import styles from "./page.module.css";
 
@@ -18,6 +19,7 @@ export default function HomePage() {
     pause,
     resume,
     restart,
+    refreshReadings,
   } = useWheelAnimation();
 
   let statusMessage: string;
@@ -34,7 +36,7 @@ export default function HomePage() {
     statusMessage = "Running — press Space to pause";
     statusIsMuted = true;
   } else {
-    statusMessage = "Ready — starts at 8 RPM and runs for 60 s";
+    statusMessage = "Ready — ramps 8 to 550 RPM (0–60 s), then 550 to 0 RPM (60–120 s)";
     statusIsMuted = true;
   }
 
@@ -47,8 +49,11 @@ export default function HomePage() {
     <main className={styles.page}>
       <section className={styles.hero} aria-label="Newton's wheel simulation">
         <header className={styles.header}>
-          <h1 className={styles.title}>Seven-Colour Newton&apos;s Wheel</h1>
-          <p className={styles.subtitle}>8 to 550 RPM · 60 s linear</p>
+          <div className={styles.headerLeft}>
+            <MenuDrawer onAuthChanged={refreshReadings} />
+            <h1 className={styles.title}>Seven-Colour Newton&apos;s Wheel</h1>
+          </div>
+          <p className={styles.subtitle}>8 → 550 → 0 RPM · 120 s</p>
         </header>
 
         <div className={styles.wheelSection}>

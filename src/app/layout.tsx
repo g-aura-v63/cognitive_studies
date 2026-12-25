@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Newton's Wheel",
   description:
-    "Interactive seven-colour Newton's wheel simulation with linear acceleration from 8 to 550 RPM over 60 seconds.",
+    "Interactive seven-colour Newton's wheel simulation ramping 8 to 550 RPM and back to 0 RPM over 120 seconds.",
   icons: {
     icon: "/favicon.ico",
   },

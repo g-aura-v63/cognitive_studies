@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_RPM,
   MIN_RPM,
-  RPM_PER_SECOND,
+  RAMP_DOWN_DURATION_SECONDS,
+  RAMP_DOWN_RPM_PER_SECOND,
+  RAMP_UP_END_SECONDS,
+  RAMP_UP_RPM_PER_SECOND,
+  START_RPM,
   TOTAL_DURATION_SECONDS,
   advanceTiming,
   clampElapsed,
@@ -27,12 +31,17 @@ import {
 } from "./colors";
 
 describe("speedProfile", () => {
-  it("increases linearly from 8 to 550 RPM over exactly 60 seconds", () => {
-    expect(MIN_RPM).toBe(8);
+  it("ramps linearly from 8 to 550 RPM (0–60 s) then 550 to 0 RPM (60–120 s)", () => {
+    expect(START_RPM).toBe(8);
+    expect(MIN_RPM).toBe(0);
     expect(MAX_RPM).toBe(550);
-    expect(TOTAL_DURATION_SECONDS).toBe(60);
-    expect(RPM_PER_SECOND).toBeCloseTo(542 / 60, 6);
+    expect(RAMP_UP_END_SECONDS).toBe(60);
+    expect(RAMP_DOWN_DURATION_SECONDS).toBe(60);
+    expect(TOTAL_DURATION_SECONDS).toBe(120);
+    expect(RAMP_UP_RPM_PER_SECOND).toBeCloseTo(542 / 60, 6);
+    expect(RAMP_DOWN_RPM_PER_SECOND).toBeCloseTo(550 / 60, 6);
 
+    // Ramp up (0–60 s)
     expect(getRpm(0)).toBe(8);
     expect(getRpm(15)).toBeCloseTo(143.5, 6);
     expect(getDisplayRpm(15)).toBe(144);
@@ -42,32 +51,47 @@ describe("speedProfile", () => {
     expect(getDisplayRpm(45)).toBe(415);
     expect(getRpm(60)).toBe(550);
     expect(getDisplayRpm(60)).toBe(550);
+
+    // Ramp down (60–120 s)
+    expect(getRpm(75)).toBeCloseTo(412.5, 6);
+    expect(getDisplayRpm(75)).toBe(413);
+    expect(getRpm(90)).toBeCloseTo(275, 6);
+    expect(getDisplayRpm(90)).toBe(275);
+    expect(getRpm(105)).toBeCloseTo(137.5, 6);
+    expect(getDisplayRpm(105)).toBe(138);
+    expect(getRpm(120)).toBe(0);
+    expect(getDisplayRpm(120)).toBe(0);
   });
 
   it("uses unrounded RPM between whole seconds", () => {
     expect(getRpm(1)).toBeCloseTo(8 + 542 / 60, 6);
     expect(getRpm(1) % 1).not.toBe(0);
+    expect(getRpm(61)).toBeCloseTo(550 - 550 / 60, 6);
+    expect(getRpm(61) % 1).not.toBe(0);
   });
 
-  it("clamps elapsed time to [0, 60] and never exceeds 550 RPM", () => {
+  it("clamps elapsed time to [0, 120] and RPM to [0, 550]", () => {
     expect(clampElapsed(-5)).toBe(0);
     expect(clampElapsed(Number.NaN)).toBe(0);
-    expect(clampElapsed(60.001)).toBe(TOTAL_DURATION_SECONDS);
+    expect(clampElapsed(60)).toBe(60);
+    expect(clampElapsed(120.001)).toBe(TOTAL_DURATION_SECONDS);
     expect(clampElapsed(200)).toBe(TOTAL_DURATION_SECONDS);
 
-    expect(getRpm(-10)).toBe(MIN_RPM);
-    expect(getRpm(120)).toBe(MAX_RPM);
-    expect(getDisplayRpm(999)).toBe(MAX_RPM);
+    expect(getRpm(-10)).toBe(START_RPM);
+    expect(getRpm(150)).toBe(MIN_RPM);
+    expect(getDisplayRpm(999)).toBe(MIN_RPM);
   });
 
-  it("reports the linear phase label", () => {
-    expect(getPhase(0)).toBe("linear");
-    expect(getPhase(30)).toBe("linear");
-    expect(getPhase(TOTAL_DURATION_SECONDS)).toBe("linear");
-    expect(getPhaseLabel("linear")).toBe("Linear");
+  it("reports the ramp-up and ramp-down phase labels", () => {
+    expect(getPhase(0)).toBe("ramp-up");
+    expect(getPhase(60)).toBe("ramp-up");
+    expect(getPhase(60.001)).toBe("ramp-down");
+    expect(getPhase(120)).toBe("ramp-down");
+    expect(getPhaseLabel("ramp-up")).toBe("Ramp up");
+    expect(getPhaseLabel("ramp-down")).toBe("Ramp down");
   });
 
-  it("advances angle with unrounded rpm * 6 * deltaSeconds and stops cleanly at 60 s", () => {
+  it("advances past 60 s peak into ramp-down and stops cleanly at 120 s (0 RPM)", () => {
     const started = startTiming(1000);
     expect(started.status).toBe("running");
 
@@ -77,14 +101,19 @@ describe("speedProfile", () => {
     expect(step1.rpm).toBeCloseTo(expectedRpm1, 6);
     expect(step1.angleDegrees).toBeCloseTo(expectedRpm1 * 6 * 1, 6);
 
-    const stepFinish = advanceTiming(step1, 100000);
+    const atPeak = advanceTiming(step1, 61000);
+    expect(atPeak.status).toBe("running");
+    expect(atPeak.elapsedSeconds).toBeCloseTo(60, 6);
+    expect(atPeak.displayRpm).toBe(550);
+
+    const stepFinish = advanceTiming(atPeak, 150000);
     expect(stepFinish.status).toBe("finished");
     expect(stepFinish.elapsedSeconds).toBe(TOTAL_DURATION_SECONDS);
-    expect(stepFinish.rpm).toBe(MAX_RPM);
-    expect(stepFinish.displayRpm).toBe(MAX_RPM);
+    expect(stepFinish.rpm).toBe(MIN_RPM);
+    expect(stepFinish.displayRpm).toBe(MIN_RPM);
     expect(stepFinish.lastTimestampMs).toBeNull();
 
-    const afterFinish = advanceTiming(stepFinish, 105000);
+    const afterFinish = advanceTiming(stepFinish, 155000);
     expect(afterFinish).toBe(stepFinish);
   });
 
@@ -130,17 +159,17 @@ describe("speedProfile", () => {
     expect(paused.elapsedSeconds).toBeCloseTo(0.25, 6);
     expect(paused.lastTimestampMs).toBeNull();
 
-    const finishedOnPause = pauseTiming(running, 65000);
+    const finishedOnPause = pauseTiming(running, 125000);
     expect(finishedOnPause.status).toBe("finished");
     expect(finishedOnPause.elapsedSeconds).toBe(TOTAL_DURATION_SECONDS);
-    expect(finishedOnPause.displayRpm).toBe(MAX_RPM);
+    expect(finishedOnPause.displayRpm).toBe(MIN_RPM);
   });
 });
 
 describe("colors and blur", () => {
   it("caps whiteness at 0.55 and keeps all seven sectors distinct at 550 RPM", () => {
     expect(WHEEL_SECTORS).toHaveLength(7);
-    expect(getWhiteness(8)).toBe(0);
+    expect(getWhiteness(0)).toBe(0);
     expect(getWhiteness(550)).toBeCloseTo(MAX_WHITENESS, 6);
     expect(getWhiteness(900)).toBe(MAX_WHITENESS);
 

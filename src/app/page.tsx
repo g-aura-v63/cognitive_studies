@@ -3,25 +3,59 @@
 import { NewtonWheel } from "@/components/NewtonWheel";
 import { RpmDisplay } from "@/components/RpmDisplay";
 import { Controls } from "@/components/Controls";
-import { ReadingsList } from "@/components/ReadingsList";
-import { MenuDrawer } from "@/components/MenuDrawer";
+import { useCallback, useState } from "react";
+import { signOut } from "firebase/auth";
+import { getFirebaseServices } from "@/lib/firebase/config";
+import { Onboarding, type Participant } from "@/components/Onboarding";
+import { requestStudy, type Entry } from "@/lib/study";
 import { useWheelAnimation } from "@/hooks/useWheelAnimation";
 import styles from "./page.module.css";
 
 export default function HomePage() {
-  const {
-    snapshot,
-    pauseReason,
-    readings,
-    readingsLoading,
-    saveFailed,
-    start,
-    pause,
-    resume,
-    restart,
-    refreshReadings,
-  } = useWheelAnimation();
+  return (
+    <Onboarding>{(participant) => <Experiment {...participant} />}</Onboarding>
+  );
+}
 
+type Reading = Entry & { state: "Saving…" | "Saved" | "Not saved" };
+
+function Experiment({ user, profile, consentId }: Participant) {
+  const [readings, setReadings] = useState<Reading[]>([]);
+  const save = useCallback(
+    async (entry: Entry) => {
+      function update(state: Reading["state"]) {
+        setReadings((rows) =>
+          rows.map((row) => (row.id === entry.id ? { ...row, state } : row)),
+        );
+      }
+      update("Saving…");
+      try {
+        await requestStudy(user, { ...entry, action: "record", consentId });
+        update("Saved");
+      } catch {
+        update("Not saved");
+      }
+    },
+    [user, consentId],
+  );
+
+  const record = useCallback(
+    (rpm: number, seconds: number) => {
+      const entry = {
+        id: crypto.randomUUID(),
+        timestamp: new Date().toISOString(),
+        rpm,
+        seconds,
+      };
+      setReadings((rows) => [{ ...entry, state: "Saving…" }, ...rows]);
+      void save(entry);
+    },
+    [save],
+  );
+
+  const { snapshot, pauseReason, start, pause, resume, restart } =
+    useWheelAnimation(record);
+  const latest = readings[0];
   let statusMessage: string;
   let statusIsMuted = false;
 
@@ -29,14 +63,15 @@ export default function HomePage() {
     statusMessage =
       pauseReason === "auto"
         ? `Paused at ${snapshot.displayRpm} RPM (tab hidden)`
-        : `Paused at ${snapshot.displayRpm} RPM`;
+        : `White point · ${snapshot.rpm.toFixed(3)} RPM · ${snapshot.elapsedSeconds.toFixed(3)} s`;
   } else if (snapshot.status === "finished") {
     statusMessage = `Finished at ${snapshot.displayRpm} RPM`;
   } else if (snapshot.status === "running") {
-    statusMessage = "Running — press Space to pause";
+    statusMessage = "Press Pause or Space when the whole wheel appears white.";
     statusIsMuted = true;
   } else {
-    statusMessage = "Ready — ramps 8 to 550 RPM (0–60 s), then 550 to 0 RPM (60–120 s)";
+    statusMessage =
+      "Ready — ramps 8 to 550 RPM (0–60 s), then 550 to 0 RPM (60–120 s)";
     statusIsMuted = true;
   }
 
@@ -50,14 +85,23 @@ export default function HomePage() {
       <section className={styles.hero} aria-label="Newton's wheel simulation">
         <header className={styles.header}>
           <div className={styles.headerLeft}>
-            <MenuDrawer onAuthChanged={refreshReadings} />
             <h1 className={styles.title}>Seven-Colour Newton&apos;s Wheel</h1>
           </div>
           <p className={styles.subtitle}>8 → 550 → 0 RPM · 120 s</p>
+          <button
+            className={styles.button}
+            title={profile.name || user.email || ""}
+            onClick={() => signOut(getFirebaseServices()!.auth)}
+          >
+            Sign out
+          </button>
         </header>
 
         <div className={styles.wheelSection}>
-          <NewtonWheel angleDegrees={snapshot.angleDegrees} rpm={snapshot.rpm} />
+          <NewtonWheel
+            angleDegrees={snapshot.angleDegrees}
+            rpm={snapshot.rpm}
+          />
         </div>
 
         <div className={styles.dock}>
@@ -84,11 +128,7 @@ export default function HomePage() {
             >
               {statusMessage}
             </p>
-            {saveFailed ? (
-              <span className={styles.saveWarning} role="status">
-                Not saved
-              </span>
-            ) : null}
+            {latest && <span role="status">{latest.state}</span>}
           </div>
           <span className="sr-only" aria-live="polite" aria-atomic="true">
             {liveAnnouncement}
@@ -96,11 +136,45 @@ export default function HomePage() {
         </div>
       </section>
 
-      <ReadingsList
-        readings={readings}
-        loading={readingsLoading}
-        saveFailed={saveFailed}
-      />
+      <section className={styles.readingsPanel}>
+        <h2 className={styles.readingsTitle}>
+          White points this session · {readings.length}
+        </h2>
+        {!latest ? (
+          <p className={styles.readingsEmpty}>
+            Pause to record a white point. Restart for a new trial.
+          </p>
+        ) : (
+          <table className={styles.readingsTable}>
+            <thead>
+              <tr>
+                <th>RPM</th>
+                <th>Time</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {readings.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.rpm.toFixed(3)}</td>
+                  <td>{row.seconds.toFixed(3)} s</td>
+                  <td>
+                    {row.state}{" "}
+                    {row.state === "Not saved" && (
+                      <button
+                        className={styles.button}
+                        onClick={() => save(row)}
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </main>
   );
 }

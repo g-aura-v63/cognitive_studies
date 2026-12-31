@@ -369,3 +369,20 @@
     padding: 12px;
   }
 }
+
+.wheelSection { background: #000; }
+.button.buttonPrimary:disabled { background: var(--control-bg); color: var(--text); border-color: var(--border); }
+.statusBar [role=status] { white-space: nowrap; font-weight: 650; }
+.readingsTable { margin-top: 12px; }
+@media (max-height: 830px) {
+  .wheelSection > div {
+    width: min(90vw, max(180px, calc(100dvh - 270px)));
+    height: min(90vw, max(180px, calc(100dvh - 270px)));
+  }
+}
+@media (max-width: 680px) {
+  .wheelSection > div {
+    width: min(90vw, max(180px, calc(100dvh - 365px)));
+    height: min(90vw, max(180px, calc(100dvh - 365px)));
+  }
+}

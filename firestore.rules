@@ -2,6 +2,17 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.email is string
+        && request.resource.data.keys().hasOnly(['name', 'age', 'sex'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.age in ['15–19', '20–29', '30–39', '40–49', '50–59', '60+']
+        && request.resource.data.sex in ['Female', 'Male', 'Intersex', 'Prefer not to say'];
+    }
+
     match /users/{uid}/readings/{readingId} {
       allow read: if request.auth != null && request.auth.uid == uid;
 

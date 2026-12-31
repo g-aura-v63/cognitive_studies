@@ -41,7 +41,8 @@ export function Controls({
         </button>
         <button
           type="button"
-          className={styles.button}
+          className={`${styles.button} ${styles.buttonPrimary}`}
+          aria-keyshortcuts="Space"
           onClick={onPause}
           disabled={pauseDisabled}
         >

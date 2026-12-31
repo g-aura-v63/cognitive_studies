@@ -1,0 +1,16 @@
+[
+  "Project title: Understanding Visual Perception A Pilot Study",
+  "Important note",
+  "This pilot study is collecting experimental data on visual perception. Once enough data has been collected, it will be analysed using machine learning (ML). All information will be kept confidential.",
+  "We invite you to record your observations and to share this request with your colleagues and relatives. Participation is voluntary, and you may stop at any time. The persons aged 15 and above may take part.",
+  "Caution: The rotating colours may produce flicker. Please do not take part if you have epilepsy or are sensitive to flashing lights. Stop immediately if you feel dizzy, unwell or uncomfortable.",
+  "Instructions",
+  "Fill in your details (email ID, age & sex).",
+  "Start the colour wheel and watch it as it spins.",
+  "Press Pause as soon as the whole wheel appears white to you. If it never appears completely white, please record that.",
+  "Repeat the procedure so that you have three observations in total.",
+  "Changes to check",
+  "Additions: I added the age limit and the flicker caution. Your speed range can produce flicker at rates that may trigger seizures in susceptible people, so please keep the caution and mention it to your ethics committee.",
+  "Buttons: I wrote \"Pause\" because your app plan has Start, Pause and Resume, not Stop. You'll also need a reset between trials, so that each one begins from the starting speed.",
+  "Bias: I replaced \"you will see complete white\" with neutral wording, so participants don't feel they must report white. This matters for the quality of your ML training data."
+]

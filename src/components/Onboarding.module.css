@@ -1,0 +1,253 @@
+.shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 440px);
+  place-content: center;
+  align-items: center;
+  gap: clamp(36px, 9vw, 150px);
+  padding: 36px 5%;
+  background:
+    radial-gradient(ellipse at 22% 45%, #191b25, transparent 55%), #0e0f12;
+}
+.intro {
+  text-align: center;
+}
+.emblem {
+  width: min(27vw, 305px);
+  aspect-ratio: 1;
+  margin: 0 auto 48px;
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(#101116 0 0.55deg, transparent 0.55deg 2deg),
+    conic-gradient(
+      #ff7373,
+      #ffc072,
+      #ffea80,
+      #6ce1a1,
+      #77caff,
+      #8986ff,
+      #de87fc,
+      #ff7373
+    );
+  mask: radial-gradient(
+    circle,
+    transparent 33%,
+    black 33.3% 55%,
+    transparent 55.3% 57%,
+    black 57.3%
+  );
+}
+.tag {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.74rem;
+  color: #bac6fd;
+  font-weight: 650;
+}
+.intro h1 {
+  font-size: clamp(2rem, 4vw, 3.1rem);
+  letter-spacing: -0.05em;
+  margin: 8px 0;
+}
+.intro p,
+.card p,
+.switch,
+.dialog footer {
+  color: #b9bbc6;
+  margin: 0;
+  line-height: 1.55;
+}
+.card,
+.dialog {
+  background: #191a1f;
+  border: 1px solid #34353e;
+  border-radius: 20px;
+  color: #f5f5fa;
+  box-shadow: 0 24px 72px #0004;
+}
+.card {
+  padding: clamp(22px, 3vw, 36px);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.card h2,
+.dialog h1 {
+  margin: 0 0 6px;
+  font-size: 1.55rem;
+  letter-spacing: -0.03em;
+}
+.card form {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+.card label {
+  display: block;
+  font-weight: 550;
+  min-width: 0;
+}
+.card small {
+  font-weight: 400;
+  color: #bbbcc8;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.card input,
+.card select,
+.card button,
+.dialog button {
+  font: inherit;
+  width: 100%;
+  color: inherit;
+  padding: 11px 12px;
+  background: #101115;
+  border: 1px solid #494b56;
+  border-radius: 9px;
+  min-height: 44px;
+  margin-top: 7px;
+}
+.card input::placeholder {
+  color: #999ca9;
+}
+.card button,
+.dialog button {
+  font-weight: 650;
+  cursor: pointer;
+}
+.card .primary,
+.dialog .primary {
+  background: #c2cdff;
+  color: #131625;
+  border-color: transparent;
+}
+.card .google {
+  margin-top: 12px;
+  background: #24252c;
+}
+.card button:hover:enabled,
+.dialog button:hover:enabled {
+  filter: brightness(1.15);
+}
+.card button:disabled,
+.dialog button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.switch {
+  text-align: center;
+  margin-top: 10px;
+}
+.card .link {
+  color: #c2cdff;
+  background: none;
+  padding: 0 2px;
+  width: auto;
+  border: none;
+  margin: 0;
+}
+.card [role="alert"] {
+  color: #ffaaaa;
+}
+.shell :focus-visible,
+.dialog :focus-visible {
+  outline: 2px solid #c2cdff;
+  outline-offset: 2px;
+}
+.dialog::backdrop {
+  background: #0c0d11;
+}
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 680px);
+  max-height: 92dvh;
+  padding: 0;
+}
+.dialog h1,
+.dialog footer {
+  padding: 20px 24px;
+  margin: 0;
+}
+.copy {
+  overflow: auto;
+  padding: 22px 26px;
+  line-height: 1.65;
+  border-block: 1px solid #383a45;
+  color: #d9dae2;
+  overscroll-behavior: contain;
+}
+.dialog .copy:focus-visible {
+  outline-offset: -3px;
+}
+.copy h2 {
+  font-size: 1.1rem;
+  color: white;
+  margin: 22px 0 8px;
+}
+.copy li {
+  margin-bottom: 9px;
+}
+.copy ol,
+.copy ul {
+  padding-left: 22px;
+}
+.caution {
+  border-left: 3px solid #efbe81;
+  padding: 12px 16px;
+  background: #29251f;
+  color: #ffe1b8;
+}
+.dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.9rem;
+}
+.dialog .primary {
+  width: auto;
+  min-width: 120px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 440px);
+    gap: 22px;
+    padding: 24px 14px;
+  }
+  .intro {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
+    text-align: left;
+  }
+  .emblem {
+    width: 65px;
+    margin: 0;
+  }
+  .intro p {
+    display: none;
+  }
+  .intro h1 {
+    font-size: 1.65rem;
+    margin: 0;
+  }
+  .tag {
+    font-size: 0.64rem;
+  }
+  .card input,
+  .card select {
+    font-size: 16px;
+  }
+  .dialog h1,
+  .dialog footer {
+    padding: 14px;
+  }
+  .dialog h1 {
+    font-size: 1.2rem;
+  }
+}

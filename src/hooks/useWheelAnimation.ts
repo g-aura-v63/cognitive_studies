@@ -9,27 +9,15 @@ import {
   startTiming,
   type TimingSnapshot,
 } from "@/lib/speedProfile";
-import {
-  RECENT_READINGS_LIMIT,
-  fetchRecentReadings,
-  saveReading,
-  type ReadingEvent,
-  type ReadingRecord,
-} from "@/lib/firebase/readings";
-
 export type PauseReason = "manual" | "auto" | null;
 
 export interface WheelAnimationState {
   snapshot: TimingSnapshot;
   pauseReason: PauseReason;
-  readings: ReadingRecord[];
-  readingsLoading: boolean;
-  saveFailed: boolean;
   start: () => void;
   pause: () => void;
   resume: () => void;
   restart: () => void;
-  refreshReadings: () => void;
 }
 
 function isEditableOrActiveButton(target: EventTarget | null): boolean {
@@ -49,16 +37,15 @@ function isEditableOrActiveButton(target: EventTarget | null): boolean {
   return false;
 }
 
-export function useWheelAnimation(): WheelAnimationState {
-  const [snapshot, setSnapshot] = useState<TimingSnapshot>(() => createInitialTiming());
+export function useWheelAnimation(
+  onRecord: (rpm: number, seconds: number) => void,
+): WheelAnimationState {
+  const [snapshot, setSnapshot] = useState<TimingSnapshot>(() =>
+    createInitialTiming(),
+  );
   const [pauseReason, setPauseReason] = useState<PauseReason>(null);
-  const [readings, setReadings] = useState<ReadingRecord[]>([]);
-  const [readingsLoading, setReadingsLoading] = useState<boolean>(true);
-  const [saveFailed, setSaveFailed] = useState<boolean>(false);
-
   const timingRef = useRef<TimingSnapshot>(snapshot);
   const rafIdRef = useRef<number | null>(null);
-  const mountedRef = useRef<boolean>(true);
   const tickRef = useRef<(nowMs: number) => void>(() => {});
 
   const cancelFrame = useCallback(() => {
@@ -66,23 +53,6 @@ export function useWheelAnimation(): WheelAnimationState {
       window.cancelAnimationFrame(rafIdRef.current);
       rafIdRef.current = null;
     }
-  }, []);
-
-  const persistReading = useCallback((rpm: number, elapsedSeconds: number, event: ReadingEvent) => {
-    void saveReading({ rpm, elapsedSeconds, event }).then((result) => {
-      if (!mountedRef.current) {
-        return;
-      }
-      if (result.ok) {
-        setSaveFailed(false);
-        setReadings((prev) => {
-          const withoutDuplicate = prev.filter((item) => item.id !== result.reading.id);
-          return [result.reading, ...withoutDuplicate].slice(0, RECENT_READINGS_LIMIT);
-        });
-      } else {
-        setSaveFailed(true);
-      }
-    });
   }, []);
 
   const commitTiming = useCallback((next: TimingSnapshot) => {
@@ -110,13 +80,12 @@ export function useWheelAnimation(): WheelAnimationState {
 
       if (next.status === "finished") {
         setPauseReason(null);
-        persistReading(next.displayRpm, next.elapsedSeconds, "complete");
         return;
       }
 
       scheduleNextFrame();
     };
-  }, [commitTiming, persistReading, scheduleNextFrame]);
+  }, [commitTiming, scheduleNextFrame]);
 
   const startFromBeginning = useCallback(() => {
     cancelFrame();
@@ -147,17 +116,16 @@ export function useWheelAnimation(): WheelAnimationState {
         return;
       }
       cancelFrame();
-      const next = pauseTiming(current);
+      const next = pauseTiming(current, performance.now());
       commitTiming(next);
       if (next.status === "paused") {
         setPauseReason(reason);
-        persistReading(next.displayRpm, next.elapsedSeconds, "pause");
+        if (reason === "manual") onRecord(next.rpm, next.elapsedSeconds);
       } else if (next.status === "finished") {
         setPauseReason(null);
-        persistReading(next.displayRpm, next.elapsedSeconds, "complete");
       }
     },
-    [cancelFrame, commitTiming, persistReading]
+    [cancelFrame, commitTiming, onRecord],
   );
 
   const pause = useCallback(() => {
@@ -175,31 +143,7 @@ export function useWheelAnimation(): WheelAnimationState {
     scheduleNextFrame();
   }, [commitTiming, scheduleNextFrame]);
 
-  const refreshReadings = useCallback(() => {
-    setReadingsLoading(true);
-    void fetchRecentReadings(RECENT_READINGS_LIMIT).then((result) => {
-      if (!mountedRef.current) {
-        return;
-      }
-      if (result.ok) {
-        setReadings(result.readings);
-        setSaveFailed(false);
-      } else {
-        setReadings([]);
-      }
-      setReadingsLoading(false);
-    });
-  }, []);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    refreshReadings();
-
-    return () => {
-      mountedRef.current = false;
-      cancelFrame();
-    };
-  }, [cancelFrame, refreshReadings]);
+  useEffect(() => cancelFrame, [cancelFrame]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -245,13 +189,9 @@ export function useWheelAnimation(): WheelAnimationState {
   return {
     snapshot,
     pauseReason,
-    readings,
-    readingsLoading,
-    saveFailed,
     start,
     pause,
     resume,
     restart,
-    refreshReadings,
   };
 }

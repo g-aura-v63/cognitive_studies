@@ -78,7 +78,9 @@ describe("study data", () => {
 
   it("requires valid groups but accepts an empty name", () => {
     const valid = { name: "", age: "60+", sex: "Female" };
-    expect(validProfile(valid)).toBe(true);
+    for (const age of ["5–9", "10–14", "15–19", "60+"])
+      expect(validProfile({ ...valid, age })).toBe(true);
+    expect(validProfile({ ...valid, age: "0–4" })).toBe(false);
     expect(validProfile({ ...valid, age: "14" })).toBe(false);
     expect(validProfile({ ...valid, sex: "" })).toBe(false);
   });

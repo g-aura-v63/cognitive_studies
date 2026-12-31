@@ -1,7 +1,8 @@
 import { validProfile, type Profile } from "@/lib/study";
 import { getRpm } from "@/lib/speedProfile";
 
-const failure = (status: number) => Response.json({ ok: false }, { status });
+const failure = (status: number, code?: string) =>
+  Response.json({ ok: false, code }, { status });
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 export async function POST(request: Request) {
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
 
     const { action, id, consentId, timestamp, rpm, seconds } = data;
     if (
-      !["consent", "record"].includes(action) ||
+      !["consent", "record", "backupConsent"].includes(action) ||
       typeof id !== "string" ||
       !uuid.test(id) ||
       typeof timestamp !== "string" ||
@@ -96,13 +97,34 @@ export async function POST(request: Request) {
     )
       return failure(400);
 
-    const endpoint = process.env.SHEETS_WEB_APP_URL;
-    const secret = process.env.SHEETS_SECRET;
-    if (!endpoint || !secret) return failure(503);
+    if (action === "backupConsent") {
+      const backup = await fetch(
+        url + "/consents/" + id + "?currentDocument.exists=false",
+        {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({
+            fields: {
+              accepted: { booleanValue: true },
+              timestamp: { timestampValue: timestamp },
+            },
+          }),
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+      if (backup.ok) return Response.json({ ok: true });
+      return failure(502, "firestore-consent");
+    }
+
+    const endpoint = process.env.SHEETS_WEB_APP_URL?.trim();
+    const secret = process.env.SHEETS_SECRET?.trim();
+    if (!endpoint) return failure(503, "sheets-url-missing");
+    if (!secret) return failure(503, "sheets-secret-missing");
     const result = await fetch(endpoint, {
       method: "POST",
       cache: "no-store",
-      signal: AbortSignal.timeout(20000),
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         secret,
         action,
@@ -114,7 +136,10 @@ export async function POST(request: Request) {
         ...(action === "record" ? { consentId, rpm, seconds } : {}),
       }),
     });
-    if (!result.ok || (await result.json()).ok !== true) return failure(502);
+    if (!result.ok) return failure(502, "sheets-access");
+    const response = await result.json().catch(() => null);
+    if (!response) return failure(502, "sheets-deployment");
+    if (response.ok !== true) return failure(502, "sheets-rejected");
     return Response.json({ ok: true });
   } catch {
     return failure(502);

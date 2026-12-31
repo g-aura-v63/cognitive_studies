@@ -16,21 +16,26 @@ import { ages, sexes, requestStudy, type Profile } from "@/lib/study";
 import copy from "./consent.json";
 import styles from "./Onboarding.module.css";
 
-export type Participant = { user: User; profile: Profile; consentId: string };
+export type ConsentEvent = { id: string; timestamp: string; pending?: string };
+export type Participant = {
+  user: User;
+  profile: Profile;
+  consent: ConsentEvent;
+};
 
 function Consent({
   user,
   accept,
 }: {
   user: User;
-  accept: (id: string) => void;
+  accept: (event: ConsentEvent) => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const event = useRef<{ id: string; timestamp: string } | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
 
   useEffect(() => {
     const dialog = modal.current!;
@@ -55,17 +60,31 @@ function Consent({
   async function consent() {
     if (!ready || busy) return;
     setBusy(true);
-    setFailed(false);
+    setFailed("");
     event.current ??= {
       id: crypto.randomUUID(),
       timestamp: new Date().toISOString(),
     };
     try {
       await requestStudy(user, { action: "consent", ...event.current });
-      accept(event.current.id);
-    } catch {
-      setFailed(true);
-      setBusy(false);
+      accept(event.current);
+    } catch (error) {
+      const pending =
+        error instanceof Error && error.message.startsWith("sheets-")
+          ? error.message
+          : "connection";
+      const { id, timestamp } = event.current;
+      try {
+        await requestStudy(user, { action: "backupConsent", id, timestamp });
+        accept({ id, timestamp, pending });
+      } catch {
+        setFailed(
+          "Consent could not be saved. Retry or contact the study team (" +
+            pending +
+            ", Firestore).",
+        );
+        setBusy(false);
+      }
     }
   }
 
@@ -105,7 +124,7 @@ function Consent({
       <footer>
         <span role="status">
           {failed
-            ? "Consent could not be saved. Please retry."
+            ? failed
             : ready
               ? "Participation is voluntary."
               : "Scroll to the end to enable consent."}
@@ -164,7 +183,7 @@ export function Onboarding({
 }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [consentId, accept] = useState("");
+  const [consent, accept] = useState<ConsentEvent | null>(null);
   const [signup, setSignup] = useState(true);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -183,7 +202,7 @@ export function Onboarding({
         if (!active) return;
         unsubscribe = onAuthStateChanged(services.auth, async (current) => {
           setProfile(null);
-          accept("");
+          accept(null);
           setError("");
           setUser(current?.email ? current : null);
           const draft = pending.current;
@@ -260,8 +279,8 @@ export function Onboarding({
   }
 
   if (user && profile)
-    return consentId ? (
-      children({ user, profile, consentId })
+    return consent ? (
+      children({ user, profile, consent })
     ) : (
       <Consent user={user} accept={accept} />
     );
@@ -284,7 +303,7 @@ export function Onboarding({
               ? "Create an account"
               : "Welcome back"}
         </h2>
-        <p>{user ? user.email : "For participants aged 15 and above."}</p>
+        <p>{user ? user.email : "For participants aged 5 and above."}</p>
         <form onSubmit={submit}>
           {(signup || user) && <Demographics />}
           {!user && (

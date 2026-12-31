@@ -3,7 +3,7 @@
 import { NewtonWheel } from "@/components/NewtonWheel";
 import { RpmDisplay } from "@/components/RpmDisplay";
 import { Controls } from "@/components/Controls";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { signOut } from "firebase/auth";
 import { getFirebaseServices } from "@/lib/firebase/config";
 import { Onboarding, type Participant } from "@/components/Onboarding";
@@ -19,7 +19,36 @@ export default function HomePage() {
 
 type Reading = Entry & { state: "Saving…" | "Saved" | "Not saved" };
 
-function Experiment({ user, profile, consentId }: Participant) {
+function Experiment({ user, profile, consent }: Participant) {
+  const consentId = consent.id;
+  const [pending, setPending] = useState(consent.pending);
+  const syncing = useRef<Promise<void> | null>(null);
+  const syncConsent = useCallback(() => {
+    if (!pending) return Promise.resolve();
+    syncing.current ??= requestStudy(user, {
+      action: "consent",
+      id: consentId,
+      timestamp: consent.timestamp,
+    })
+      .then(() => setPending(undefined))
+      .finally(() => {
+        syncing.current = null;
+      });
+    return syncing.current;
+  }, [pending, user, consentId, consent.timestamp]);
+
+  useEffect(() => {
+    if (!pending) return;
+    const retry = () => {
+      void syncConsent().catch(() => {});
+    };
+    const timer = window.setInterval(retry, 30000);
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [pending, syncConsent]);
   const [readings, setReadings] = useState<Reading[]>([]);
   const save = useCallback(
     async (entry: Entry) => {
@@ -30,13 +59,14 @@ function Experiment({ user, profile, consentId }: Participant) {
       }
       update("Saving…");
       try {
+        await syncConsent();
         await requestStudy(user, { ...entry, action: "record", consentId });
         update("Saved");
       } catch {
         update("Not saved");
       }
     },
-    [user, consentId],
+    [user, consentId, syncConsent],
   );
 
   const record = useCallback(
@@ -97,6 +127,17 @@ function Experiment({ user, profile, consentId }: Participant) {
           </button>
         </header>
 
+        {pending && (
+          <div role="alert">
+            Consent saved in Firebase. Sheets sync pending ({pending}).
+            <button
+              className={styles.button}
+              onClick={() => void syncConsent().catch(() => {})}
+            >
+              Retry sync
+            </button>
+          </div>
+        )}
         <div className={styles.wheelSection}>
           <NewtonWheel
             angleDegrees={snapshot.angleDegrees}

@@ -1,6 +1,15 @@
 import type { User } from "firebase/auth";
 
-export const ages = ["15–19", "20–29", "30–39", "40–49", "50–59", "60+"];
+export const ages = [
+  "5–9",
+  "10–14",
+  "15–19",
+  "20–29",
+  "30–39",
+  "40–49",
+  "50–59",
+  "60+",
+];
 export const sexes = ["Female", "Male", "Intersex", "Prefer not to say"];
 export type Profile = { name: string; age: string; sex: string };
 export type Entry = {
@@ -30,6 +39,9 @@ export async function requestStudy(user: User, data: object) {
     body: JSON.stringify(data),
     signal: AbortSignal.timeout(35000),
   });
-  if (!response.ok) throw new Error("Study request failed");
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.code || "study-" + response.status);
+  }
   return response.json();
 }

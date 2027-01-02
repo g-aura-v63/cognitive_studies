@@ -8,6 +8,7 @@ import {
   resumeTiming,
   startTiming,
   type TimingSnapshot,
+  TOTAL_DURATION_SECONDS,
 } from "@/lib/speedProfile";
 export type PauseReason = "manual" | "auto" | null;
 
@@ -15,7 +16,8 @@ export interface WheelAnimationState {
   snapshot: TimingSnapshot;
   pauseReason: PauseReason;
   start: () => void;
-  pause: () => void;
+  pause: (timeStamp?: number) => void;
+  frameIntervalMs: number | null;
   resume: () => void;
   restart: () => void;
 }
@@ -44,9 +46,20 @@ export function useWheelAnimation(
     createInitialTiming(),
   );
   const [pauseReason, setPauseReason] = useState<PauseReason>(null);
+  // Keep the current segment's anchor independent of the throttled UI.
   const timingRef = useRef<TimingSnapshot>(snapshot);
+  const [frameIntervalMs, setFrameIntervalMs] = useState<number | null>(null);
   const rafIdRef = useRef<number | null>(null);
-  const tickRef = useRef<(nowMs: number) => void>(() => {});
+  const intervals = useRef<number[]>([]);
+  const previousFrame = useRef<number | null>(null);
+  const intervalIndex = useRef(0);
+
+  const reportCadence = useCallback(() => {
+    const samples = intervals.current.slice().sort((a, b) => a - b);
+    setFrameIntervalMs(
+      samples.length >= 12 ? samples[Math.floor(samples.length / 2)] : null,
+    );
+  }, []);
 
   const cancelFrame = useCallback(() => {
     if (rafIdRef.current !== null) {
@@ -61,31 +74,38 @@ export function useWheelAnimation(
   }, []);
 
   const scheduleNextFrame = useCallback(() => {
-    cancelFrame();
-    rafIdRef.current = window.requestAnimationFrame((nowMs) => {
-      tickRef.current(nowMs);
-    });
-  }, [cancelFrame]);
+    previousFrame.current = null;
+    intervals.current = [];
+    intervalIndex.current = 0;
+    setFrameIntervalMs(null);
+    let lastReadout = -1;
+    const tick = (nowMs: number) => {
+      const anchor = timingRef.current;
+      if (anchor.startTimestampMs === null) return;
+      const last = previousFrame.current;
+      if (last !== null && nowMs > last) {
+        intervals.current[intervalIndex.current++ % 120] = nowMs - last;
+      }
+      previousFrame.current = nowMs;
 
-  useEffect(() => {
-    tickRef.current = (nowMs: number) => {
-      rafIdRef.current = null;
-      const current = timingRef.current;
-      if (current.status !== "running") {
+      // Rotation runs on the document timeline. Only refresh the text and
+      // progress bar when the displayed tenth of a second changes.
+      const elapsedMs = nowMs - anchor.startTimestampMs;
+      if (elapsedMs >= TOTAL_DURATION_SECONDS * 1000) {
+        rafIdRef.current = null;
+        commitTiming(advanceTiming(anchor, nowMs));
+        reportCadence();
         return;
       }
-
-      const next = advanceTiming(current, nowMs);
-      commitTiming(next);
-
-      if (next.status === "finished") {
-        setPauseReason(null);
-        return;
+      const tenth = Math.round(elapsedMs / 100);
+      if (tenth !== lastReadout) {
+        setSnapshot(advanceTiming(anchor, nowMs));
+        lastReadout = tenth;
       }
-
-      scheduleNextFrame();
+      rafIdRef.current = window.requestAnimationFrame(tick);
     };
-  }, [commitTiming, scheduleNextFrame]);
+    rafIdRef.current = window.requestAnimationFrame(tick);
+  }, [commitTiming, reportCadence]);
 
   const startFromBeginning = useCallback(() => {
     cancelFrame();
@@ -110,13 +130,18 @@ export function useWheelAnimation(
   }, [startFromBeginning]);
 
   const pauseWithReason = useCallback(
-    (reason: Exclude<PauseReason, null>) => {
+    (reason: Exclude<PauseReason, null>, timeStamp?: number) => {
       const current = timingRef.current;
       if (current.status !== "running") {
         return;
       }
       cancelFrame();
-      const next = pauseTiming(current, performance.now());
+      // Use the input event time even if the main thread was busy.
+      const now = performance.now();
+      const sampleTime =
+        timeStamp && timeStamp > 0 && timeStamp <= now ? timeStamp : now;
+      const next = pauseTiming(current, sampleTime);
+      reportCadence();
       commitTiming(next);
       if (next.status === "paused") {
         setPauseReason(reason);
@@ -125,12 +150,15 @@ export function useWheelAnimation(
         setPauseReason(null);
       }
     },
-    [cancelFrame, commitTiming, onRecord],
+    [cancelFrame, commitTiming, onRecord, reportCadence],
   );
 
-  const pause = useCallback(() => {
-    pauseWithReason("manual");
-  }, [pauseWithReason]);
+  const pause = useCallback(
+    (timeStamp?: number) => {
+      pauseWithReason("manual", timeStamp);
+    },
+    [pauseWithReason],
+  );
 
   const resume = useCallback(() => {
     const current = timingRef.current;
@@ -163,7 +191,7 @@ export function useWheelAnimation(
       if (event.code !== "Space" && event.key !== " ") {
         return;
       }
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
       if (isEditableOrActiveButton(event.target)) {
@@ -173,7 +201,7 @@ export function useWheelAnimation(
       const status = timingRef.current.status;
       if (status === "running") {
         event.preventDefault();
-        pauseWithReason("manual");
+        pauseWithReason("manual", event.timeStamp);
       } else if (status === "paused") {
         event.preventDefault();
         resume();
@@ -189,6 +217,7 @@ export function useWheelAnimation(
   return {
     snapshot,
     pauseReason,
+    frameIntervalMs,
     start,
     pause,
     resume,

@@ -6,7 +6,7 @@ import styles from "@/app/page.module.css";
 interface ControlsProps {
   status: WheelStatus;
   onStart: () => void;
-  onPause: () => void;
+  onPause: (timeStamp: number) => void;
   onResume: () => void;
   onRestart: () => void;
 }
@@ -43,7 +43,16 @@ export function Controls({
           type="button"
           className={`${styles.button} ${styles.buttonPrimary}`}
           aria-keyshortcuts="Space"
-          onClick={onPause}
+          onPointerDown={(event) => {
+            if (event.isPrimary && event.button === 0) onPause(event.timeStamp);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === " " || event.key === "Enter") {
+              event.preventDefault();
+              if (!event.repeat) onPause(event.timeStamp);
+            }
+          }}
+          onClick={(event) => onPause(event.timeStamp)}
           disabled={pauseDisabled}
         >
           Pause

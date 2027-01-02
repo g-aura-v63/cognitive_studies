@@ -37,3 +37,16 @@ This Next.js study uses Firebase Authentication, Firestore participant profiles 
 | 60 s | 550 |
 
 The wheel draws seven equal, solid sectors. Angular position follows the integral of speed over active time. A full run covers 302.5 revolutions. Display refresh rate and pixel response can affect perceived motion and color.
+
+## Display timing and interpretation
+
+The canvas holds one seven-sector image. A Web Animations transform rotates it through 108,900° using a quadratic displacement curve. The animation and response timer use the same time origin. The numeric readout updates at 0.1 s intervals. A manual response samples the input timestamp independently of that readout.
+
+After a pause or finish, the session panel estimates browser cadence from the median of up to 120 recent animation-frame intervals (minimum 12). The angle per frame is the instantaneous speed in degrees per second divided by this estimated rate. Browser callbacks alone cannot verify which frames a display presented.
+
+| Commanded speed | 60 Hz | 120 Hz | 144 Hz | 240 Hz |
+|---|---:|---:|---:|---:|
+| 279 RPM | 27.9° | 14.0° | 11.6° | 7.0° |
+| 550 RPM | 55.0° | 27.5° | 22.9° | 13.8° |
+
+Each sector spans 51.43°. At 550 RPM on a 60 Hz display a point can skip a color between updates. A camera exposure spanning several refreshes may show extra boundaries. For comparable sessions use the same display, fixed refresh rate and brightness, and disable adaptive color processing. At least 144 Hz gives more than two updates per sector at peak speed. For calibrated measurements, verify the actual emitted sequence with a photodiode or a high-speed camera with short exposures. A manual response measures the participant's report. The palette and speed range do not guarantee a white percept.

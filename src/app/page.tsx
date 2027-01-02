@@ -83,7 +83,7 @@ function Experiment({ user, profile, consent }: Participant) {
     [save],
   );
 
-  const { snapshot, pauseReason, start, pause, resume, restart } =
+  const { snapshot, pauseReason, frameIntervalMs, start, pause, resume, restart } =
     useWheelAnimation(record);
   const latest = readings[0];
   let statusMessage: string;
@@ -139,10 +139,7 @@ function Experiment({ user, profile, consent }: Participant) {
           </div>
         )}
         <div className={styles.wheelSection}>
-          <ColorWheel
-            angleDegrees={snapshot.angleDegrees}
-            rpm={snapshot.rpm}
-          />
+          <ColorWheel snapshot={snapshot} />
         </div>
 
         <div className={styles.dock}>
@@ -180,6 +177,12 @@ function Experiment({ user, profile, consent }: Participant) {
         <h2 className={styles.readingsTitle}>
           White points this session · {readings.length}
         </h2>
+        {frameIntervalMs && (
+          <p className={styles.readingsEmpty}>
+            Recent browser timing · {Math.round(1000 / frameIntervalMs)} Hz ·{" "}
+            {(snapshot.rpm * 6 * frameIntervalMs / 1000).toFixed(1)}° per frame at {snapshot.displayRpm} RPM
+          </p>
+        )}
         {!latest ? (
           <p className={styles.readingsEmpty}>
             Pause to record a white point. Restart for a new trial.

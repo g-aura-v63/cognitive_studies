@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   RPM_PER_SECOND,
+  ROTATION_EASING,
+  TOTAL_DURATION_SECONDS,
+  rotationDegrees,
   advanceTiming,
   createInitialTiming,
   getRpm,
@@ -26,6 +29,19 @@ describe("60-second wheel trial", () => {
     expect(direct.angleDegrees).toBe(354.75);
     const stepped = [999, 1017, 1040, 1327, 1900, 2000].reduce(advanceTiming, start);
     expect(stepped).toEqual(direct);
+  });
+
+  it("matches the compositor easing to the physical angle across a trial", () => {
+    const [x1, y1, x2, y2] = ROTATION_EASING.slice("cubic-bezier(".length, -1)
+      .split(",").map(Number);
+    const bezier = (t: number, a: number, b: number) =>
+      3 * t * (1 - t) ** 2 * a + 3 * t ** 2 * (1 - t) * b + t ** 3;
+    const finalAngle = rotationDegrees(TOTAL_DURATION_SECONDS);
+    expect(finalAngle).toBe(302.5 * 360);
+    for (const t of [0, 0.01, 0.25, 0.5, 0.75, 0.99, 1]) {
+      const seconds = bezier(t, x1, x2) * TOTAL_DURATION_SECONDS;
+      expect(bezier(t, y1, y2) * finalAngle).toBeCloseTo(330 * seconds + 24.75 * seconds ** 2, 6);
+    }
   });
 
   it("stops at 302.5 turns even if the last frame is late", () => {

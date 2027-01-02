@@ -30,6 +30,19 @@ export function getRpm(elapsedSeconds: number): number {
   return START_RPM + RPM_PER_SECOND * clampElapsed(elapsedSeconds);
 }
 
+// Integrate constant acceleration from t = 0. Keep whole turns for the
+// compositor so interpolation always advances in the correct direction.
+export function rotationDegrees(elapsedSeconds: number): number {
+  const seconds = clampElapsed(elapsedSeconds);
+  const meanRpm = (START_RPM + getRpm(seconds)) / 2;
+  return meanRpm * DEGREES_PER_RPM_SECOND * seconds;
+}
+
+// x(u) = u. Match both endpoint velocities of the normalized quadratic
+// displacement curve using y'(0) = 3*y1 and y'(1) = 3*(1-y2).
+const meanRpm = (START_RPM + MAX_RPM) / 2;
+export const ROTATION_EASING = `cubic-bezier(${1 / 3}, ${START_RPM / (3 * meanRpm)}, ${2 / 3}, ${1 - MAX_RPM / (3 * meanRpm)})`;
+
 export function createInitialTiming(): TimingSnapshot {
   return {
     status: "idle",
@@ -55,10 +68,7 @@ export function advanceTiming(snapshot: TimingSnapshot, nowMs: number): TimingSn
 
   const finished = elapsedSeconds >= TOTAL_DURATION_SECONDS;
   const rpm = getRpm(elapsedSeconds);
-  // For constant acceleration, mean RPM over the run is the midpoint
-  // of the starting and current speeds, independent of frame cadence.
-  const meanRpm = (START_RPM + rpm) / 2;
-  const angleDegrees = (meanRpm * DEGREES_PER_RPM_SECOND * elapsedSeconds) % 360;
+  const angleDegrees = rotationDegrees(elapsedSeconds) % 360;
   return {
     status: finished ? "finished" : "running",
     elapsedSeconds,

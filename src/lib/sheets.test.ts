@@ -72,15 +72,16 @@ describe("study data", () => {
     action: "record",
     id: "second",
     consentId: "first",
-    rpm: 143.5,
+    rpm: 178.75,
     seconds: 15,
   };
 
   it("requires valid groups but accepts an empty name", () => {
     const valid = { name: "", age: "60+", sex: "Female" };
-    for (const age of ["5–9", "10–14", "15–19", "60+"])
+    for (const age of ["15–19", "60+"])
       expect(validProfile({ ...valid, age })).toBe(true);
-    expect(validProfile({ ...valid, age: "0–4" })).toBe(false);
+    for (const age of ["0–4", "5–9", "10–14"])
+      expect(validProfile({ ...valid, age })).toBe(false);
     expect(validProfile({ ...valid, age: "14" })).toBe(false);
     expect(validProfile({ ...valid, sex: "" })).toBe(false);
   });
@@ -108,6 +109,6 @@ describe("study data", () => {
     expect(summary.appendCells.rows[0].values).toHaveLength(5);
     expect(
       summary.appendCells.rows[0].values[4].userEnteredValue.stringValue,
-    ).toBe("143.500 RPM · 15.000 s");
+    ).toBe("178.750 RPM · 15.000 s");
   });
 });

@@ -1,15 +1,10 @@
-export const START_RPM = 8;
-export const MIN_RPM = 0;
+export const START_RPM = 55;
+export const MIN_RPM = START_RPM;
 export const MAX_RPM = 550;
-export const RAMP_UP_END_SECONDS = 60;
-export const RAMP_DOWN_DURATION_SECONDS = 60;
-export const TOTAL_DURATION_SECONDS = RAMP_UP_END_SECONDS + RAMP_DOWN_DURATION_SECONDS;
-export const RAMP_UP_RPM_PER_SECOND = (MAX_RPM - START_RPM) / RAMP_UP_END_SECONDS;
-export const RAMP_DOWN_RPM_PER_SECOND = (MAX_RPM - MIN_RPM) / RAMP_DOWN_DURATION_SECONDS;
+export const TOTAL_DURATION_SECONDS = 60;
+export const RPM_PER_SECOND = (MAX_RPM - START_RPM) / TOTAL_DURATION_SECONDS;
+const DEGREES_PER_RPM_SECOND = 6;
 
-export const DEGREES_PER_RPM_SECOND = 6;
-
-export type WheelPhase = "ramp-up" | "ramp-down";
 export type WheelStatus = "idle" | "running" | "paused" | "finished";
 
 export interface TimingSnapshot {
@@ -18,8 +13,7 @@ export interface TimingSnapshot {
   angleDegrees: number;
   rpm: number;
   displayRpm: number;
-  phase: WheelPhase;
-  lastTimestampMs: number | null;
+  startTimestampMs: number | null;
 }
 
 export function clampElapsed(elapsedSeconds: number): number {
@@ -32,33 +26,8 @@ export function clampElapsed(elapsedSeconds: number): number {
   return elapsedSeconds;
 }
 
-export function getPhase(elapsedSeconds: number): WheelPhase {
-  const t = clampElapsed(elapsedSeconds);
-  return t <= RAMP_UP_END_SECONDS ? "ramp-up" : "ramp-down";
-}
-
-export function getPhaseLabel(phase: WheelPhase): string {
-  return phase === "ramp-up" ? "Ramp up" : "Ramp down";
-}
-
 export function getRpm(elapsedSeconds: number): number {
-  const t = clampElapsed(elapsedSeconds);
-  if (t <= RAMP_UP_END_SECONDS) {
-    return Math.min(MAX_RPM, START_RPM + ((MAX_RPM - START_RPM) * t) / RAMP_UP_END_SECONDS);
-  }
-  return Math.max(
-    MIN_RPM,
-    MAX_RPM - ((MAX_RPM - MIN_RPM) * (t - RAMP_UP_END_SECONDS)) / RAMP_DOWN_DURATION_SECONDS
-  );
-}
-
-export function getDisplayRpm(elapsedSeconds: number): number {
-  return Math.round(getRpm(elapsedSeconds));
-}
-
-export function normalizeAngle(angleDegrees: number): number {
-  const normalized = angleDegrees % 360;
-  return normalized < 0 ? normalized + 360 : normalized;
+  return START_RPM + RPM_PER_SECOND * clampElapsed(elapsedSeconds);
 }
 
 export function createInitialTiming(): TimingSnapshot {
@@ -68,53 +37,35 @@ export function createInitialTiming(): TimingSnapshot {
     angleDegrees: 0,
     rpm: START_RPM,
     displayRpm: START_RPM,
-    phase: "ramp-up",
-    lastTimestampMs: null,
+    startTimestampMs: null,
   };
 }
 
 export function startTiming(nowMs: number): TimingSnapshot {
-  return {
-    status: "running",
-    elapsedSeconds: 0,
-    angleDegrees: 0,
-    rpm: START_RPM,
-    displayRpm: START_RPM,
-    phase: "ramp-up",
-    lastTimestampMs: nowMs,
-  };
+  return { ...createInitialTiming(), status: "running", startTimestampMs: nowMs };
 }
 
 export function advanceTiming(snapshot: TimingSnapshot, nowMs: number): TimingSnapshot {
-  if (snapshot.status !== "running") {
+  if (snapshot.status !== "running" || snapshot.startTimestampMs === null) {
     return snapshot;
   }
 
-  if (snapshot.lastTimestampMs === null) {
-    return {
-      ...snapshot,
-      lastTimestampMs: nowMs,
-    };
-  }
+  const elapsedSeconds = clampElapsed((nowMs - snapshot.startTimestampMs) / 1000);
+  if (elapsedSeconds <= snapshot.elapsedSeconds) return snapshot;
 
-  const rawDeltaSeconds = (nowMs - snapshot.lastTimestampMs) / 1000;
-  const maxRemainingSeconds = Math.max(0, TOTAL_DURATION_SECONDS - snapshot.elapsedSeconds);
-  const deltaSeconds = rawDeltaSeconds <= 0 ? 0 : Math.min(rawDeltaSeconds, maxRemainingSeconds);
-  const nextElapsedSeconds = clampElapsed(snapshot.elapsedSeconds + deltaSeconds);
-  const isFinished = nextElapsedSeconds >= TOTAL_DURATION_SECONDS;
-  const finalRpm = isFinished ? MIN_RPM : getRpm(nextElapsedSeconds);
-  const nextAngleDegrees = normalizeAngle(
-    snapshot.angleDegrees + finalRpm * DEGREES_PER_RPM_SECOND * deltaSeconds
-  );
-
+  const finished = elapsedSeconds >= TOTAL_DURATION_SECONDS;
+  const rpm = getRpm(elapsedSeconds);
+  // For constant acceleration, mean RPM over the run is the midpoint
+  // of the starting and current speeds, independent of frame cadence.
+  const meanRpm = (START_RPM + rpm) / 2;
+  const angleDegrees = (meanRpm * DEGREES_PER_RPM_SECOND * elapsedSeconds) % 360;
   return {
-    status: isFinished ? "finished" : "running",
-    elapsedSeconds: nextElapsedSeconds,
-    angleDegrees: nextAngleDegrees,
-    rpm: finalRpm,
-    displayRpm: Math.round(finalRpm),
-    phase: isFinished ? "ramp-down" : getPhase(nextElapsedSeconds),
-    lastTimestampMs: isFinished ? null : nowMs,
+    status: finished ? "finished" : "running",
+    elapsedSeconds,
+    angleDegrees,
+    rpm,
+    displayRpm: Math.round(rpm),
+    startTimestampMs: finished ? null : snapshot.startTimestampMs,
   };
 }
 
@@ -129,7 +80,7 @@ export function pauseTiming(snapshot: TimingSnapshot, nowMs?: number): TimingSna
   return {
     ...current,
     status: "paused",
-    lastTimestampMs: null,
+    startTimestampMs: null,
   };
 }
 
@@ -140,6 +91,6 @@ export function resumeTiming(snapshot: TimingSnapshot, nowMs: number): TimingSna
   return {
     ...snapshot,
     status: "running",
-    lastTimestampMs: nowMs,
+    startTimestampMs: nowMs - snapshot.elapsedSeconds * 1000,
   };
 }

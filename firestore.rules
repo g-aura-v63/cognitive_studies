@@ -9,7 +9,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'age', 'sex'])
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 100
-        && request.resource.data.age in ['5–9', '10–14', '15–19', '20–29', '30–39', '40–49', '50–59', '60+']
+        && request.resource.data.age in ['15–19', '20–29', '30–39', '40–49', '50–59', '60+']
         && request.resource.data.sex in ['Female', 'Male', 'Intersex', 'Prefer not to say'];
     }
 
@@ -29,11 +29,11 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['rpm', 'elapsedSeconds', 'event', 'createdAt'])
         && request.resource.data.keys().hasAll(['rpm', 'elapsedSeconds', 'event', 'createdAt'])
         && request.resource.data.rpm is int
-        && request.resource.data.rpm >= 0
+        && request.resource.data.rpm >= 55
         && request.resource.data.rpm <= 550
         && request.resource.data.elapsedSeconds is number
         && request.resource.data.elapsedSeconds >= 0
-        && request.resource.data.elapsedSeconds <= 120
+        && request.resource.data.elapsedSeconds <= 60
         && request.resource.data.event in ['pause', 'complete']
         && request.resource.data.createdAt == request.time;
 

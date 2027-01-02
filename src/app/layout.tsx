@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { STUDY_TITLE } from "@/lib/study";
 
 export const metadata: Metadata = {
-  title: "Newton's Wheel",
+  title: STUDY_TITLE,
   description:
-    "Interactive seven-colour Newton's wheel simulation ramping 8 to 550 RPM and back to 0 RPM over 120 seconds.",
+    "Observe seven solid colors as the wheel accelerates from 55 to 550 RPM over 60 seconds.",
   icons: {
     icon: "/favicon.ico",
   },

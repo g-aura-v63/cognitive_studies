@@ -1,8 +1,8 @@
 import type { User } from "firebase/auth";
 
+export const STUDY_TITLE = "Visual Perception Through Dynamic Color Wheel";
+
 export const ages = [
-  "5–9",
-  "10–14",
   "15–19",
   "20–29",
   "30–39",

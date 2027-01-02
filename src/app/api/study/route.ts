@@ -1,5 +1,5 @@
 import { validProfile, type Profile } from "@/lib/study";
-import { getRpm } from "@/lib/speedProfile";
+import { getRpm, TOTAL_DURATION_SECONDS } from "@/lib/speedProfile";
 
 const failure = (status: number, code?: string) =>
   Response.json({ ok: false, code }, { status });
@@ -72,8 +72,9 @@ export async function POST(request: Request) {
       sex: fields.sex.stringValue,
       age: fields.age.stringValue,
     };
-    if (!validProfile(profile)) return failure(400);
+    // Existing younger participants can see the eligibility message on sign-in.
     if (data.action === "profile") return Response.json({ profile });
+    if (!validProfile(profile)) return failure(403);
 
     const { action, id, consentId, timestamp, rpm, seconds } = data;
     if (
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
         !uuid.test(consentId) ||
         !Number.isFinite(seconds) ||
         seconds < 0 ||
-        seconds >= 120 ||
+        seconds >= TOTAL_DURATION_SECONDS ||
         !Number.isFinite(rpm) ||
         Math.abs(rpm - getRpm(seconds)) > 1e-8)
     )

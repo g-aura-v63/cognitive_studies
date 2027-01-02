@@ -37,15 +37,10 @@
     black 57.3%
   );
 }
-.tag {
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  font-size: 0.74rem;
-  color: #bac6fd;
-  font-weight: 650;
-}
 .intro h1 {
-  font-size: clamp(2rem, 4vw, 3.1rem);
+  font-size: clamp(1.9rem, 3.4vw, 2.7rem);
+  text-wrap: balance;
+  line-height: 1.12;
   letter-spacing: -0.05em;
   margin: 8px 0;
 }
@@ -226,18 +221,15 @@
     text-align: left;
   }
   .emblem {
-    width: 65px;
+    flex: 0 0 60px;
     margin: 0;
   }
   .intro p {
     display: none;
   }
   .intro h1 {
-    font-size: 1.65rem;
+    font-size: 1.32rem;
     margin: 0;
-  }
-  .tag {
-    font-size: 0.64rem;
   }
   .card input,
   .card select {

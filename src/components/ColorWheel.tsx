@@ -1,14 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import {
-  SECTOR_ANGLE_RADIANS,
-  SECTOR_COUNT,
-  WHEEL_SECTORS,
-} from "@/lib/colors";
-import styles from "./NewtonWheel.module.css";
+import { SECTOR_COLORS } from "@/lib/colors";
+import styles from "./ColorWheel.module.css";
 
-interface NewtonWheelProps {
+interface ColorWheelProps {
   angleDegrees: number;
   rpm: number;
 }
@@ -18,7 +14,7 @@ const HUB_COLOR = "#1C1C1C";
 const HUB_RING_COLOR = "#3E3E3E";
 const HUB_PIN_COLOR = "#5A5A5A";
 
-export function NewtonWheel({ angleDegrees, rpm }: NewtonWheelProps) {
+export function ColorWheel({ angleDegrees, rpm }: ColorWheelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef<{ cssSize: number; dpr: number }>({ cssSize: 0, dpr: 1 });
@@ -43,32 +39,21 @@ export function NewtonWheel({ angleDegrees, rpm }: NewtonWheelProps) {
     const cy = cssSize / 2;
     const rimWidth = Math.max(2, Math.min(4, cssSize * 0.006));
     const wheelRadius = Math.max(10, cssSize / 2 - rimWidth - 1);
-    const sectorFillRadius = wheelRadius + 2;
     const baseAngleRadians = (targetAngleDegrees * Math.PI) / 180 - Math.PI / 2;
 
-    ctx.save();
+    // Each interval starts and ends with the same opaque color. Adjacent
+    // stops share an offset, so the boundary is sharp at every speed.
+    const sectors = ctx.createConicGradient(baseAngleRadians, cx, cy);
+    SECTOR_COLORS.forEach((color, index) => {
+      sectors.addColorStop(index / SECTOR_COLORS.length, color);
+      sectors.addColorStop((index + 1) / SECTOR_COLORS.length, color);
+    });
     ctx.beginPath();
     ctx.arc(cx, cy, wheelRadius, 0, Math.PI * 2);
-    ctx.clip();
+    ctx.fillStyle = sectors;
+    ctx.fill();
 
-    // Draw each sector once at full opacity with solid colors.
-    ctx.globalAlpha = 1;
-    for (let sectorIndex = 0; sectorIndex < SECTOR_COUNT; sectorIndex += 1) {
-      const start = baseAngleRadians + sectorIndex * SECTOR_ANGLE_RADIANS;
-      // Slight radial overlap avoids hairline anti-aliased seams between adjacent wedges.
-      const end = start + SECTOR_ANGLE_RADIANS + 0.001;
-
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, sectorFillRadius, start, end);
-      ctx.closePath();
-      ctx.fillStyle = WHEEL_SECTORS[sectorIndex].hex;
-      ctx.fill();
-    }
-
-    ctx.restore();
-
-    // Neutral rim drawn sharply above the clipped sectors.
+    // Neutral rim and hub.
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.beginPath();
@@ -155,7 +140,7 @@ export function NewtonWheel({ angleDegrees, rpm }: NewtonWheelProps) {
         ref={canvasRef}
         className={styles.canvas}
         role="img"
-        aria-label={`Seven-colour Newton's wheel at ${Math.round(rpm)} RPM`}
+        aria-label={`Dynamic color wheel at ${Math.round(rpm)} RPM`}
       />
     </div>
   );

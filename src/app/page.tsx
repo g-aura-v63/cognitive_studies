@@ -1,13 +1,13 @@
 "use client";
 
-import { NewtonWheel } from "@/components/NewtonWheel";
+import { ColorWheel } from "@/components/ColorWheel";
 import { RpmDisplay } from "@/components/RpmDisplay";
 import { Controls } from "@/components/Controls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signOut } from "firebase/auth";
 import { getFirebaseServices } from "@/lib/firebase/config";
 import { Onboarding, type Participant } from "@/components/Onboarding";
-import { requestStudy, type Entry } from "@/lib/study";
+import { STUDY_TITLE, requestStudy, type Entry } from "@/lib/study";
 import { useWheelAnimation } from "@/hooks/useWheelAnimation";
 import styles from "./page.module.css";
 
@@ -101,7 +101,7 @@ function Experiment({ user, profile, consent }: Participant) {
     statusIsMuted = true;
   } else {
     statusMessage =
-      "Ready — ramps 8 to 550 RPM (0–60 s), then 550 to 0 RPM (60–120 s)";
+      "Ready · 55 to 550 RPM in 60 seconds";
     statusIsMuted = true;
   }
 
@@ -112,12 +112,12 @@ function Experiment({ user, profile, consent }: Participant) {
 
   return (
     <main className={styles.page}>
-      <section className={styles.hero} aria-label="Newton's wheel simulation">
+      <section className={styles.hero} aria-label="Dynamic color wheel simulation">
         <header className={styles.header}>
           <div className={styles.headerLeft}>
-            <h1 className={styles.title}>Seven-Colour Newton&apos;s Wheel</h1>
+            <h1 className={styles.title}>{STUDY_TITLE}</h1>
           </div>
-          <p className={styles.subtitle}>8 → 550 → 0 RPM · 120 s</p>
+          <p className={styles.subtitle}>55 → 550 RPM · 60 s</p>
           <button
             className={styles.button}
             title={profile.name || user.email || ""}
@@ -139,7 +139,7 @@ function Experiment({ user, profile, consent }: Participant) {
           </div>
         )}
         <div className={styles.wheelSection}>
-          <NewtonWheel
+          <ColorWheel
             angleDegrees={snapshot.angleDegrees}
             rpm={snapshot.rpm}
           />
@@ -149,7 +149,6 @@ function Experiment({ user, profile, consent }: Participant) {
           <RpmDisplay
             displayRpm={snapshot.displayRpm}
             elapsedSeconds={snapshot.elapsedSeconds}
-            phase={snapshot.phase}
             status={snapshot.status}
           />
           <Controls

@@ -2,8 +2,6 @@
 
 import {
   TOTAL_DURATION_SECONDS,
-  getPhaseLabel,
-  type WheelPhase,
   type WheelStatus,
 } from "@/lib/speedProfile";
 import styles from "@/app/page.module.css";
@@ -11,19 +9,17 @@ import styles from "@/app/page.module.css";
 interface RpmDisplayProps {
   displayRpm: number;
   elapsedSeconds: number;
-  phase: WheelPhase;
   status: WheelStatus;
 }
 
 export function RpmDisplay({
   displayRpm,
   elapsedSeconds,
-  phase,
   status,
 }: RpmDisplayProps) {
   const clampedElapsed = Math.min(TOTAL_DURATION_SECONDS, Math.max(0, elapsedSeconds));
   const progressPercent = (clampedElapsed / TOTAL_DURATION_SECONDS) * 100;
-  const phaseLabel = getPhaseLabel(phase);
+  const labels = { idle: "Ready", running: "Accelerating", paused: "Paused", finished: "Complete" };
   const roundedForAria = Number(clampedElapsed.toFixed(1));
 
   return (
@@ -34,7 +30,7 @@ export function RpmDisplay({
           <span className={styles.rpmUnit}>RPM</span>
         </div>
         <span className={styles.phaseBadge}>
-          {status === "finished" ? "Complete" : phaseLabel}
+          {labels[status]}
         </span>
       </div>
 
@@ -43,7 +39,6 @@ export function RpmDisplay({
           <span className={styles.elapsed}>
             Time: {clampedElapsed.toFixed(1)} s / {TOTAL_DURATION_SECONDS} s
           </span>
-          <span className={styles.phaseText}>Phase: {phaseLabel}</span>
         </div>
         <div
           className={styles.progressTrack}

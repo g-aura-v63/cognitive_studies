@@ -12,7 +12,7 @@ import {
 } from "firebase/auth";
 import { getFirebaseServices } from "@/lib/firebase/config";
 import { signInWithGoogle } from "@/lib/firebase/auth";
-import { ages, sexes, requestStudy, type Profile } from "@/lib/study";
+import { STUDY_TITLE, ages, sexes, requestStudy, type Profile } from "@/lib/study";
 import copy from "./consent.json";
 import styles from "./Onboarding.module.css";
 
@@ -278,6 +278,18 @@ export function Onboarding({
     }
   }
 
+  if (user && profile && !ages.includes(profile.age)) {
+    return (
+      <main className={styles.shell}>
+        <section className={styles.card}>
+          <h2>Participants must be 15 or older</h2>
+          <p>Your saved age group is below the study’s minimum age.</p>
+          <button className={styles.link} onClick={() => signOut(getFirebaseServices()!.auth)}>Sign out</button>
+        </section>
+      </main>
+    );
+  }
+
   if (user && profile)
     return consent ? (
       children({ user, profile, consent })
@@ -290,9 +302,8 @@ export function Onboarding({
       <section className={styles.intro}>
         <div className={styles.emblem} aria-hidden="true" />
         <div>
-          <span className={styles.tag}>Visual perception study</span>
-          <h1>Newton’s Wheel</h1>
-          <p>Explore how seven colours blend as a wheel spins.</p>
+          <h1>{STUDY_TITLE}</h1>
+          <p>Watch seven colors as the wheel speeds up.</p>
         </div>
       </section>
       <section className={styles.card}>
@@ -303,7 +314,7 @@ export function Onboarding({
               ? "Create an account"
               : "Welcome back"}
         </h2>
-        <p>{user ? user.email : "For participants aged 5 and above."}</p>
+        <p>{user ? user.email : "For participants aged 15 and above."}</p>
         <form onSubmit={submit}>
           {(signup || user) && <Demographics />}
           {!user && (

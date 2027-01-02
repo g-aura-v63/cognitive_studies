@@ -35,7 +35,7 @@ export function Controls({
           className={`${styles.button} ${styles.buttonPrimary}`}
           onClick={onStart}
           disabled={startDisabled}
-          title="Start spinning at 8 RPM"
+          title="Start spinning at 55 RPM"
         >
           Start
         </button>
@@ -61,7 +61,7 @@ export function Controls({
           className={restartClassName}
           onClick={onRestart}
           disabled={restartDisabled}
-          title="Restart from 8 RPM"
+          title="Restart from 55 RPM"
         >
           Restart
         </button>

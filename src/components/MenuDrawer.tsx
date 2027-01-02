@@ -215,7 +215,7 @@ export function MenuDrawer({ onAuthChanged }: MenuDrawerProps) {
             </div>
 
             <div className={styles.footer}>
-              <p className={styles.footerText}>8 → 550 → 0 RPM · 120 s cycle</p>
+              <p className={styles.footerText}>55 → 550 RPM · 60 s</p>
             </div>
           </aside>
         </div>

@@ -1,6 +1,6 @@
-# Seven-Colour Newton’s Wheel
+# Visual Perception Through Dynamic Color Wheel
 
-This Next.js study uses Firebase Authentication, Firestore participant profiles and a single private Google spreadsheet. The wheel runs from 8 to 550 RPM over 60 seconds, then down to 0 over the next 60 seconds. Only manual pauses count as white points.
+This Next.js study uses Firebase Authentication, Firestore participant profiles and a single private Google spreadsheet. The wheel runs from 55 to 550 RPM over 60 active seconds at 8.25 RPM/s, then freezes at the final angle. Only manual pauses count as white points.
 
 ## Set up Firebase
 
@@ -20,7 +20,7 @@ This Next.js study uses Firebase Authentication, Firestore participant profiles 
 ## Verify before recruitment
 
 - Run `npm test`, `npm run typecheck` and `npm run build`. Automated tests include the timing model and Apps Script with simulated Google services.
-- Use a test account. Check registration with an optional name, age group (5–9 through 60+), sex, valid email and password. New Google users complete the profile after authentication. Sign out and log back in to verify profile reuse. Firebase authentication lasts for the tab session. Reloading requires fresh consent.
+- Use a test account. Check registration with an optional name, age group (15–19 through 60+), sex, valid email and password. New Google users complete the profile after authentication. Sign out and log back in to verify profile reuse. Firebase authentication lasts for the tab session. Reloading requires fresh consent.
 - Check that Escape and backdrop clicks leave the instructions open. Reach the end and select **I Consent**. Check for a UTC consent timestamp and TRUE in `All_Data` with blank measurement cells.
 - Start and press **Pause** or Space. Check that the wheel freezes and shows **Saved**. Verify one new master row with numeric RPM and active elapsed seconds and one formatted row in `Recordings_Summary`. The master preserves unrounded measurements. Summary and paused results use three decimals. Each participant may have multiple rows.
 - Resume or restart for another observation. Switching tabs pauses without creating an observation. Automatic completion also creates no observation. On failure, retry from the session list before reloading or signing out. Retries reuse the original event ID and timestamp. The script checks timestamp notes under a lock and writes both tabs in one Sheets batch.
@@ -28,14 +28,12 @@ This Next.js study uses Firebase Authentication, Firestore participant profiles 
 
 ## Acceptance Checkpoints
 
-| Elapsed time | Expected RPM | Phase |
-|---|---|---|
-| `0.0 s` | `8` | Ramp up |
-| `15.0 s` | `144` (`143.5`) | Ramp up |
-| `30.0 s` | `279` | Ramp up |
-| `45.0 s` | `415` (`414.5`) | Ramp up |
-| `60.0 s` | `550` | Peak |
-| `75.0 s` | `413` (`412.5`) | Ramp down |
-| `90.0 s` | `275` | Ramp down |
-| `105.0 s` | `138` (`137.5`) | Ramp down |
-| `120.0 s` | `0` (stops) | Complete |
+| Active time | RPM |
+|---|---|
+| 0 s | 55 |
+| 15 s | 178.75 |
+| 30 s | 302.5 |
+| 45 s | 426.25 |
+| 60 s | 550 |
+
+The wheel draws seven equal, solid sectors. Angular position follows the integral of speed over active time. A full run covers 302.5 revolutions. Display refresh rate and pixel response can affect perceived motion and color.
